@@ -1,0 +1,18 @@
+# Build artefacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.db
+*.sqlite
+
+# Deployment package -- rebuild with deploy/build_zip.py
+deploy/*.zip
+
+# Third-party assets, deliberately untracked.
+# Vault Boy artwork and the Fallout radio tracks are Bethesda's; the licensed
+# music is not ours to redistribute either. The code reads whatever is in these
+# directories, so supply your own. assets/radio/stations.json is tracked and
+# documents the expected filenames.
+assets/images/vault_boy/
+assets/radio/*.mp3

@@ -1,0 +1,15 @@
+[Unit]
+Description=Pip-Boy 3000 First-Boot Installer
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/boot/pipboy-os.zip
+
+[Service]
+Type=oneshot
+ExecStart=/boot/firstboot.sh
+RemainAfterExit=no
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

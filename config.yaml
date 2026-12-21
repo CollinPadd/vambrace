@@ -1,0 +1,51 @@
+display:
+  width: 480
+  height: 320
+  fps: 30
+  fullscreen: true
+  brightness: 80
+
+theme: pipboy  # pipboy or animus
+
+audio:
+  master_volume: 70
+  sfx_volume: 80
+  radio_volume: 60
+  geiger_volume: 30
+  enable_boot_sound: true
+
+inventory:
+  max_carry_weight: 50.0
+  over_encumbered_warning: true
+  weight_unit: kg
+
+flask:
+  host: "0.0.0.0"
+  port: 5000
+  enabled: true
+
+gps:
+  enabled: false
+  update_interval: 5  # seconds
+
+hardware:
+  mock_gpio: true  # set false on Pi
+  rotary_encoder_clk: 5
+  rotary_encoder_dt: 6
+  rotary_encoder_btn: 13
+  btn_stat: 16
+  btn_inv: 20
+  btn_data: 22
+  btn_map: 23
+  btn_radio: 24
+  btn_power: 26
+  torch_led: 12
+  lbo_pin: 17
+
+power:
+  low_battery_threshold: 15
+  shutdown_hold_seconds: 3
+
+logging:
+  level: INFO
+  file: /tmp/pipboy.log

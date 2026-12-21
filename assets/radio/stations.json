@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Galaxy News Radio",
+    "url": "http://stream.zeno.fm/0r0xa792kwzuv",
+    "genre": "JAZZ/SWING",
+    "description": "Bringing you the truth, no matter how bad it hurts"
+  },
+  {
+    "name": "Pip-Boy FM",
+    "url": "http://ice1.somafm.com/groovesalad-128-mp3",
+    "genre": "AMBIENT",
+    "description": "Ambient groove for the wasteland wanderer"
+  },
+  {
+    "name": "Wasteland Radio",
+    "url": "http://ice1.somafm.com/lush-128-mp3",
+    "genre": "LUSH",
+    "description": "Dreamy, romantic, somewhat mellow"
+  },
+  {
+    "name": "Classical WGBH",
+    "url": "http://s304.radiosparx.com:80/",
+    "genre": "CLASSICAL",
+    "description": "Classical music from the old world"
+  },
+  {
+    "name": "Lounge Lizard",
+    "url": "http://ice1.somafm.com/secretagent-128-mp3",
+    "genre": "LOUNGE",
+    "description": "The soundtrack for your stylish adventure"
+  },
+  {
+    "name": "Synthwave 2077",
+    "url": "http://ice4.somafm.com/darkzone-128-mp3",
+    "genre": "SYNTHWAVE",
+    "description": "Retro-futuristic electronic beats"
+  }
+]

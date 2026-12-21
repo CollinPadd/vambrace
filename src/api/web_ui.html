@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PIP-BOY 3000</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+  :root {
+    --green:#2bff2b; --dim:#1a9a1a; --bg:#0a0a0a; --sel:#003300;
+    --hi:#3fff3f; --warn:#ffcc00; --err:#ff3333; --border:#1a9a1a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#000;display:flex;justify-content:center;align-items:center;
+    min-height:100vh;font-family:'Share Tech Mono','Courier New',monospace}
+
+  #pipboy{width:480px;height:320px;background:var(--bg);color:var(--green);
+    position:relative;overflow:hidden;border:2px solid var(--dim);
+    box-shadow:0 0 20px rgba(43,255,43,.3),0 0 60px rgba(43,255,43,.1),inset 0 0 80px rgba(0,0,0,.5)}
+  #pipboy::after{content:'';position:absolute;inset:0;
+    background:repeating-linear-gradient(to bottom,transparent 0,transparent 1px,rgba(0,0,0,.12) 1px,rgba(0,0,0,.12) 2px);
+    pointer-events:none;z-index:100}
+  #pipboy::before{content:'';position:absolute;inset:0;
+    background:radial-gradient(ellipse at center,transparent 50%,rgba(0,0,0,.7) 100%);
+    pointer-events:none;z-index:101}
+
+  /* Tab bar */
+  #tabbar{display:flex;height:22px;border-bottom:1px solid var(--green);position:relative;z-index:10}
+  .tab-btn{flex:1;background:var(--bg);color:var(--dim);border:none;border-right:1px solid var(--border);
+    font-family:inherit;font-size:11px;cursor:pointer;letter-spacing:1px;transition:all .1s}
+  .tab-btn:last-child{border-right:none}
+  .tab-btn.active{background:#003300;color:var(--green);border:1px solid var(--green);text-shadow:0 0 8px var(--green)}
+  .tab-btn:hover:not(.active){color:var(--hi);background:#001a00}
+
+  #content{height:calc(320px - 22px);overflow:hidden;position:relative}
+  .tab-panel{display:none;height:100%;padding:4px 6px;overflow-y:auto;position:relative}
+  .tab-panel.active{display:block}
+  .tab-panel::-webkit-scrollbar{width:4px}
+  .tab-panel::-webkit-scrollbar-track{background:var(--bg)}
+  .tab-panel::-webkit-scrollbar-thumb{background:var(--dim)}
+
+  .sub-tabs{display:flex;gap:4px;margin-bottom:6px}
+  .sub-tab{font-size:10px;color:var(--dim);cursor:pointer;padding:1px 6px;border:1px solid transparent}
+  .sub-tab.active{color:var(--green);border-color:var(--dim);background:var(--sel)}
+
+  /* Gauges */
+  .gauge-wrap{margin:3px 0}
+  .gauge-label{font-size:10px;color:var(--dim);display:flex;justify-content:space-between}
+  .gauge-track{height:8px;background:#001100;border:1px solid var(--dim);position:relative;margin-top:2px}
+  .gauge-fill{height:100%;background:var(--green);transition:width .3s;box-shadow:0 0 4px var(--green)}
+  .gauge-fill.warn{background:var(--warn);box-shadow:0 0 4px var(--warn)}
+  .gauge-fill.crit{background:var(--err);box-shadow:0 0 4px var(--err)}
+
+  /* STAT layout */
+  #stat-condition{display:flex;gap:8px}
+  #vaultboy-wrap{flex:0 0 auto;width:110px;position:relative}
+  #vaultboy-img{width:110px;height:155px;object-fit:contain;
+    filter:drop-shadow(0 0 6px var(--green)) sepia(1) saturate(5) hue-rotate(80deg) brightness(.9)}
+  .vb-status-dot{position:absolute;width:8px;height:8px;border-radius:50%;
+    border:1px solid var(--bg);transition:background .3s}
+  #stat-right{flex:1;padding-left:4px}
+  .limb-row{display:flex;justify-content:space-between;font-size:10px;padding:1px 0}
+
+  /* SPECIAL */
+  .special-row{display:flex;align-items:center;margin:2px 0;gap:5px;font-size:11px}
+  .special-letter{color:var(--hi);font-size:15px;width:15px;text-shadow:0 0 6px var(--hi)}
+  .special-name{flex:1;color:var(--green);font-size:10px}
+  .special-val{color:var(--hi);width:18px;text-align:right}
+  .special-bar{width:90px;height:6px;background:#001100;border:1px solid var(--dim)}
+  .special-bar-fill{height:100%;background:var(--green)}
+
+  /* Items */
+  .item-row{display:flex;align-items:center;padding:2px 3px;font-size:11px;
+    border-bottom:1px solid #001a00;cursor:pointer;gap:4px}
+  .item-row:hover{background:var(--sel);color:var(--hi)}
+  .item-row.equipped{color:var(--warn)}
+  .item-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item-meta{color:var(--dim);font-size:10px;min-width:32px;text-align:right}
+  .col-header{display:flex;font-size:10px;color:var(--dim);padding:0 3px 2px;
+    border-bottom:1px solid var(--border);gap:4px}
+  .col-header .item-name{flex:1}
+
+  /* Quests */
+  .quest-row{padding:3px 3px;font-size:11px;border-bottom:1px solid #001a00;cursor:pointer;display:flex;gap:5px}
+  .quest-row:hover{background:var(--sel)}
+  .quest-sym{color:var(--dim);min-width:26px}
+  .quest-sym.active{color:var(--green)}
+  .quest-title{flex:1;color:var(--green)}
+  .quest-title.complete{color:var(--dim);text-decoration:line-through}
+  .quest-pri{font-size:9px;color:var(--warn);min-width:36px;text-align:right}
+
+  /* Map */
+  #map-local,#map-world{width:100%;height:222px;z-index:1}
+  #map-local .leaflet-container,#map-world .leaflet-container{background:#030f03}
+  .leaflet-tile{filter:grayscale(1) sepia(1) saturate(3) hue-rotate(80deg) brightness(.55) contrast(1.1)}
+  .leaflet-control-attribution{display:none}
+  .leaflet-control-zoom a{background:var(--bg)!important;color:var(--green)!important;
+    border-color:var(--dim)!important;font-family:inherit!important}
+  .gps-bar{font-size:9px;color:var(--dim);padding:2px 4px;border-top:1px solid var(--border);
+    display:flex;justify-content:space-between;align-items:center}
+
+  /* Radio */
+  #visualizer{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:48px;margin:6px 0}
+  .vis-bar{width:11px;background:var(--green);box-shadow:0 0 4px var(--green);min-height:2px;transition:height .08s ease}
+  .now-playing{text-align:center;font-size:12px;color:var(--green);text-shadow:0 0 10px var(--green);
+    margin:3px 0;min-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .on-air{text-align:center;font-size:10px;color:var(--dim);letter-spacing:3px;margin-bottom:3px}
+  .on-air.playing{color:var(--green);animation:blink 1s step-end infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* Shared */
+  .footer{position:absolute;bottom:0;left:0;right:0;height:16px;border-top:1px solid var(--border);
+    background:var(--bg);font-size:9px;color:var(--dim);display:flex;align-items:center;
+    padding:0 5px;letter-spacing:1px;z-index:5}
+  .weight-bar-wrap{position:absolute;bottom:16px;left:0;right:0;padding:2px 6px;
+    background:var(--bg);border-top:1px solid var(--border);z-index:5}
+  .add-form{background:#001100;border:1px solid var(--dim);padding:5px;margin-bottom:5px;font-size:11px}
+  .add-form input,.add-form select{background:var(--bg);border:1px solid var(--dim);color:var(--green);
+    font-family:inherit;font-size:11px;padding:2px 4px;width:100%;margin:2px 0;outline:none}
+  .add-form input:focus,.add-form select:focus{border-color:var(--green)}
+  .add-form select option{background:var(--bg)}
+  .pip-btn{background:var(--sel);color:var(--green);border:1px solid var(--green);
+    font-family:inherit;font-size:10px;padding:2px 7px;cursor:pointer;letter-spacing:1px;margin-top:3px}
+  .pip-btn:hover{background:var(--green);color:var(--bg)}
+  .empty{color:var(--dim);font-size:11px;padding:16px 4px;text-align:center}
+  #statusbar{position:absolute;top:0;right:0;font-size:9px;color:var(--dim);padding:2px 5px;z-index:20;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="pipboy">
+  <div id="statusbar">BAT:100%</div>
+  <div id="tabbar">
+    <button class="tab-btn active" onclick="switchTab(0)">STAT</button>
+    <button class="tab-btn" onclick="switchTab(1)">INV</button>
+    <button class="tab-btn" onclick="switchTab(2)">DATA</button>
+    <button class="tab-btn" onclick="switchTab(3)">MAP</button>
+    <button class="tab-btn" onclick="switchTab(4)">RADIO</button>
+  </div>
+
+  <div id="content">
+
+    <!-- ══ STAT ══════════════════════════════════════════════════════════ -->
+    <div class="tab-panel active" id="panel-0">
+      <div class="sub-tabs">
+        <span class="sub-tab active" onclick="switchSub(0,0,this)">CONDITION</span>
+        <span class="sub-tab" onclick="switchSub(0,1,this)">EFFECTS</span>
+        <span class="sub-tab" onclick="switchSub(0,2,this)">S.P.E.C.I.A.L</span>
+      </div>
+
+      <!-- Condition sub-page -->
+      <div class="stat-sub" id="stat-0">
+        <div id="stat-condition">
+          <div id="vaultboy-wrap">
+            <img id="vaultboy-img" src="/static/vault_boy/VaultBoy.png"
+                 onerror="this.style.display='none';document.getElementById('vaultboy-ascii').style.display='block'"
+                 alt="Vault Boy"/>
+            <pre id="vaultboy-ascii" style="display:none;font-size:9px;line-height:1.35;color:var(--green);text-shadow:0 0 5px var(--green)">    .---.
+   /     \
+  | () () |
+   \  ^  /
+    |||||
+  .-|||||-.
+ / ||||||| \
+|  |||||||  |
+ \ |     | /
+   |     |
+   '-----'</pre>
+            <!-- Limb damage dots overlaid on image -->
+            <div class="vb-status-dot" style="top:5%;left:38%;background:var(--green)" title="HEAD" id="dot-head"></div>
+            <div class="vb-status-dot" style="top:30%;left:35%;background:var(--green)" title="TORSO" id="dot-torso"></div>
+            <div class="vb-status-dot" style="top:38%;left:10%;background:var(--green)" title="L ARM" id="dot-larm"></div>
+            <div class="vb-status-dot" style="top:38%;left:75%;background:var(--green)" title="R ARM" id="dot-rarm"></div>
+            <div class="vb-status-dot" style="top:65%;left:28%;background:var(--warn)" title="L LEG" id="dot-lleg"></div>
+            <div class="vb-status-dot" style="top:65%;left:55%;background:var(--green)" title="R LEG" id="dot-rleg"></div>
+          </div>
+          <div id="stat-right">
+            <div class="gauge-wrap">
+              <div class="gauge-label"><span>HP</span><span>85/100</span></div>
+              <div class="gauge-track"><div class="gauge-fill" style="width:85%"></div></div>
+            </div>
+            <div class="gauge-wrap">
+              <div class="gauge-label"><span style="color:var(--warn)">RAD</span><span>12/100</span></div>
+              <div class="gauge-track"><div class="gauge-fill warn" style="width:12%"></div></div>
+            </div>
+            <div style="margin-top:6px;font-size:9px;color:var(--dim);margin-bottom:2px">LIMB STATUS</div>
+            <div class="limb-row"><span>HEAD</span><span style="color:var(--green)">100%</span></div>
+            <div class="limb-row"><span>TORSO</span><span style="color:var(--warn)">95%</span></div>
+            <div class="limb-row"><span>L ARM</span><span style="color:var(--green)">100%</span></div>
+            <div class="limb-row"><span>R ARM</span><span style="color:var(--green)">100%</span></div>
+            <div class="limb-row"><span>L LEG</span><span style="color:var(--warn)">85%</span></div>
+            <div class="limb-row"><span>R LEG</span><span style="color:var(--green)">100%</span></div>
+            <div style="margin-top:6px;font-size:9px;color:var(--dim)">EQUIPPED</div>
+            <div id="equipped-brief" style="font-size:10px;color:var(--dim)">Loading...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Effects sub-page -->
+      <div class="stat-sub" id="stat-1" style="display:none">
+        <div style="font-size:10px;color:var(--dim);margin-bottom:6px;letter-spacing:2px">ACTIVE EFFECTS</div>
+        <div style="font-size:11px;padding:2px 0"><span style="color:var(--green)">[+]</span>&nbsp;WELL RESTED &nbsp;&nbsp; 8:00 remaining</div>
+        <div style="font-size:11px;padding:2px 0"><span style="color:var(--err)">[-]</span>&nbsp;DEHYDRATED &nbsp;&nbsp; Active</div>
+      </div>
+
+      <!-- S.P.E.C.I.A.L sub-page -->
+      <div class="stat-sub" id="stat-2" style="display:none">
+        <div style="text-align:center;font-size:12px;color:var(--green);text-shadow:0 0 8px var(--green);margin-bottom:6px">
+          S.P.E.C.I.A.L.
+        </div>
+        <div id="special-list"></div>
+      </div>
+    </div>
+
+    <!-- ══ INV ════════════════════════════════════════════════════════════ -->
+    <div class="tab-panel" id="panel-1">
+      <div class="sub-tabs" id="inv-subtabs">
+        <span class="sub-tab active" onclick="switchInvCat('weapons',this)">WEAPONS</span>
+        <span class="sub-tab" onclick="switchInvCat('apparel',this)">APPAREL</span>
+        <span class="sub-tab" onclick="switchInvCat('aid',this)">AID</span>
+        <span class="sub-tab" onclick="switchInvCat('misc',this)">MISC</span>
+        <span class="sub-tab" onclick="switchInvCat('ammo',this)">AMMO</span>
+      </div>
+      <div id="add-item-form" class="add-form" style="display:none">
+        <input id="new-name" placeholder="ITEM NAME"/>
+        <div style="display:flex;gap:4px">
+          <input id="new-weight" placeholder="WEIGHT kg" type="number" step="0.1" style="width:50%"/>
+          <input id="new-value" placeholder="VALUE caps" type="number" style="width:50%"/>
+        </div>
+        <input id="new-desc" placeholder="DESCRIPTION (optional)"/>
+        <div style="display:flex;gap:4px;margin-top:2px">
+          <button class="pip-btn" onclick="submitItem()">[ ADD ]</button>
+          <button class="pip-btn" onclick="toggleAddForm()">[ CANCEL ]</button>
+        </div>
+      </div>
+      <div class="col-header">
+        <span class="item-name">ITEM</span>
+        <span class="item-meta">QTY</span>
+        <span class="item-meta">WT</span>
+        <span class="item-meta">VAL</span>
+      </div>
+      <div id="inv-list" style="padding-bottom:38px"></div>
+      <div class="weight-bar-wrap">
+        <div class="gauge-label"><span style="font-size:9px">CARRY WEIGHT</span><span id="weight-text" style="font-size:9px">0/50kg</span></div>
+        <div class="gauge-track" style="height:5px"><div class="gauge-fill" id="weight-fill" style="width:0%"></div></div>
+      </div>
+      <div class="footer" style="cursor:pointer" onclick="toggleAddForm()">
+        <span>[+] ADD ITEM &nbsp;|&nbsp; CLICK ITEM TO EQUIP</span>
+        <span style="margin-left:auto" id="vats-val">V.A.T.S: 0 caps</span>
+      </div>
+    </div>
+
+    <!-- ══ DATA ═══════════════════════════════════════════════════════════ -->
+    <div class="tab-panel" id="panel-2">
+      <div class="sub-tabs">
+        <span class="sub-tab active" onclick="switchSub(2,0,this)">QUESTS</span>
+        <span class="sub-tab" onclick="switchSub(2,1,this)">NOTES</span>
+        <span class="sub-tab" onclick="switchSub(2,2,this)">STATS</span>
+      </div>
+      <div class="data-sub" id="data-0">
+        <div id="add-quest-form" class="add-form" style="display:none">
+          <input id="new-quest-title" placeholder="QUEST TITLE"/>
+          <select id="new-quest-pri">
+            <option value="0">LOW PRIORITY</option>
+            <option value="1" selected>NORMAL PRIORITY</option>
+            <option value="2">HIGH PRIORITY</option>
+            <option value="3">CRITICAL</option>
+          </select>
+          <div style="display:flex;gap:4px;margin-top:2px">
+            <button class="pip-btn" onclick="submitQuest()">[ ADD ]</button>
+            <button class="pip-btn" onclick="toggleQuestForm()">[ CANCEL ]</button>
+          </div>
+        </div>
+        <div id="quest-list" style="padding-bottom:20px"></div>
+      </div>
+      <div class="data-sub" id="data-1" style="display:none">
+        <div class="empty">NOTES COMING SOON<br><span style="font-size:9px">POST /api/notes from phone</span></div>
+      </div>
+      <div class="data-sub" id="data-2" style="display:none">
+        <div id="stats-panel" style="font-size:11px"></div>
+      </div>
+      <div class="footer" style="cursor:pointer" onclick="toggleQuestForm()" id="data-footer">
+        <span>[+] ADD QUEST &nbsp;|&nbsp; CLICK TO COMPLETE</span>
+      </div>
+    </div>
+
+    <!-- ══ MAP ════════════════════════════════════════════════════════════ -->
+    <div class="tab-panel" id="panel-3" style="padding:0;overflow:hidden">
+      <div class="sub-tabs" style="padding:4px 6px 2px;margin-bottom:0">
+        <span class="sub-tab active" id="map-tab-local" onclick="switchMapView('local',this)">LOCAL MAP</span>
+        <span class="sub-tab" id="map-tab-world" onclick="switchMapView('world',this)">WORLD MAP</span>
+        <span class="sub-tab" id="map-tab-ft" onclick="switchMapView('ft',this)">FAST TRAVEL</span>
+      </div>
+      <div id="map-view-local">
+        <div id="map-local"></div>
+        <div class="gps-bar">
+          <span id="gps-coords-local" style="animation:blink 1.5s step-end infinite">GPS SEARCHING... DEFAULT: ANACORTES AIRPORT</span>
+          <span id="gps-age-local" style="color:var(--dim)">default</span>
+        </div>
+      </div>
+      <div id="map-view-world" style="display:none">
+        <div id="map-world"></div>
+        <div class="gps-bar">
+          <span style="color:var(--dim)">SKAGIT VALLEY, WA &nbsp;|&nbsp; OSM TILES</span>
+        </div>
+      </div>
+      <div id="map-view-ft" style="display:none;padding:4px 6px;height:240px;overflow-y:auto">
+        <div style="font-size:10px;color:var(--dim);margin-bottom:6px;letter-spacing:2px">SAVED LOCATIONS</div>
+        <div id="ft-list"></div>
+        <div class="empty" id="ft-empty" style="display:none">NO LOCATIONS SAVED<br><span style="font-size:9px">POST /api/locations from phone</span></div>
+      </div>
+    </div>
+
+    <!-- ══ RADIO ══════════════════════════════════════════════════════════ -->
+    <div class="tab-panel" id="panel-4">
+      <div class="sub-tabs">
+        <span class="sub-tab active" onclick="switchSub(4,0,this)">STATIONS</span>
+        <span class="sub-tab" onclick="switchSub(4,1,this)">NOW PLAYING</span>
+        <span class="sub-tab" onclick="switchSub(4,2,this)">PIP-BOY RADIO</span>
+      </div>
+      <div class="radio-sub" id="radio-0"><div id="station-list"></div></div>
+      <div class="radio-sub" id="radio-1" style="display:none">
+        <div class="on-air" id="on-air-status">-- OFF AIR --</div>
+        <div class="now-playing" id="now-playing-name">NOTHING PLAYING</div>
+        <div id="visualizer"></div>
+        <div class="gauge-wrap" style="margin:3px 8px">
+          <div class="gauge-label"><span>VOLUME</span><span id="vol-pct">70%</span></div>
+          <div class="gauge-track"><div class="gauge-fill" id="vol-fill" style="width:70%"></div></div>
+        </div>
+        <div style="text-align:center;margin-top:4px">
+          <button class="pip-btn" onclick="stopRadio()">[ STOP ]</button>
+        </div>
+      </div>
+      <div class="radio-sub" id="radio-2" style="display:none">
+        <div style="font-size:10px;color:var(--dim);margin-bottom:4px">LOCAL FILES</div>
+        <div id="local-music-list"></div>
+      </div>
+      <div class="footer">CLICK STATION TO PLAY &nbsp;|&nbsp; [S] STOP</div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /pipboy -->
+
+<script>
+const API = 'http://localhost:5000/api';
+let currentInvCat = 'weapons';
+let visInterval = null;
+let currentStation = null;
+let localMap = null, worldMap = null;
+let localMarker = null, worldMarker = null;
+
+// ── Defaults: Anacortes Airport (local) + Skagit Valley (world) ──────────
+const DEFAULT_LOCAL  = { lat: 48.4975, lon: -122.6617, zoom: 15, name: 'Anacortes Airport, WA' };
+const DEFAULT_WORLD  = { lat: 48.43,   lon: -122.35,  zoom: 11, name: 'Skagit Valley, WA' };
+
+// Skagit Valley landmarks for world map
+const SKAGIT_LOCS = [
+  { name: 'Anacortes',       lat: 48.5168,  lon: -122.6126 },
+  { name: 'Mount Vernon',    lat: 48.4200,  lon: -122.3264 },
+  { name: 'Burlington',      lat: 48.4748,  lon: -122.3279 },
+  { name: 'Sedro-Woolley',   lat: 48.5050,  lon: -122.2351 },
+  { name: 'Oak Harbor',      lat: 48.2932,  lon: -122.6432 },
+  { name: 'Rosario Head',    lat: 48.4159,  lon: -122.6646 },
+  { name: 'Burlington Hill', lat: 48.4834,  lon: -122.3245 },
+];
+
+const AIRPORT_FEATURES = [
+  { name: 'Runway 36/18',     lat: 48.4975, lon: -122.663  },
+  { name: 'Terminal / FBO',   lat: 48.4975, lon: -122.662  },
+  { name: 'Fuel Depot',       lat: 48.499,  lon: -122.6615 },
+];
+
+// Custom green pip-boy icon
+function pipIcon(color='#2bff2b') {
+  return L.divIcon({
+    html: `<div style="width:10px;height:10px;background:${color};border:1px solid #0a0a0a;
+      border-radius:50%;box-shadow:0 0 6px ${color}"></div>`,
+    className:'', iconAnchor:[5,5]
+  });
+}
+function playerIcon() {
+  return L.divIcon({
+    html:`<div style="width:12px;height:12px;background:#3fff3f;border:2px solid #0a0a0a;
+      border-radius:50%;box-shadow:0 0 10px #3fff3f;animation:blink .8s step-end infinite"></div>`,
+    className:'', iconAnchor:[6,6]
+  });
+}
+
+// Dark OSM tile layer
+function darkTiles() {
+  return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom:19, attribution:''
+  });
+}
+
+function initMaps() {
+  // LOCAL MAP — Anacortes Airport
+  localMap = L.map('map-local', {
+    center: [DEFAULT_LOCAL.lat, DEFAULT_LOCAL.lon],
+    zoom: DEFAULT_LOCAL.zoom,
+    zoomControl: true,
+    attributionControl: false
+  });
+  darkTiles().addTo(localMap);
+
+  // Player marker (default = airport centre)
+  localMarker = L.marker([DEFAULT_LOCAL.lat, DEFAULT_LOCAL.lon], {icon: playerIcon()})
+    .bindPopup('<b style="color:#2bff2b;background:#0a0a0a">YOU ARE HERE</b>')
+    .addTo(localMap);
+
+  // Airport features
+  AIRPORT_FEATURES.forEach(f => {
+    L.marker([f.lat, f.lon], {icon: pipIcon('#ffcc00')})
+      .bindTooltip(f.name, {className:'pip-tooltip', direction:'right'})
+      .addTo(localMap);
+  });
+
+  // WORLD MAP — Skagit Valley
+  worldMap = L.map('map-world', {
+    center: [DEFAULT_WORLD.lat, DEFAULT_WORLD.lon],
+    zoom: DEFAULT_WORLD.zoom,
+    zoomControl: false,
+    attributionControl: false
+  });
+  darkTiles().addTo(worldMap);
+
+  SKAGIT_LOCS.forEach(loc => {
+    L.marker([loc.lat, loc.lon], {icon: pipIcon('#ffcc00')})
+      .bindTooltip(loc.name, {className:'pip-tooltip', direction:'top'})
+      .addTo(worldMap);
+  });
+
+  worldMarker = L.marker([DEFAULT_LOCAL.lat, DEFAULT_LOCAL.lon], {icon: playerIcon()})
+    .bindPopup('ANACORTES AIRPORT')
+    .addTo(worldMap);
+
+  // Style leaflet popups
+  const style = document.createElement('style');
+  style.textContent = `
+    .pip-tooltip{background:#0a0a0a;border:1px solid #1a9a1a;color:#2bff2b;
+      font-family:'Share Tech Mono',monospace;font-size:10px;padding:2px 5px;box-shadow:0 0 6px rgba(43,255,43,.3)}
+    .pip-tooltip::before{display:none}
+    .leaflet-popup-content-wrapper{background:#0a0a0a;border:1px solid #2bff2b;
+      color:#2bff2b;font-family:'Share Tech Mono',monospace;border-radius:0}
+    .leaflet-popup-tip{background:#2bff2b}
+  `;
+  document.head.appendChild(style);
+}
+
+function switchMapView(view, el) {
+  document.querySelectorAll('#panel-3 .sub-tab').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('map-view-local').style.display = view==='local' ? 'block' : 'none';
+  document.getElementById('map-view-world').style.display = view==='world' ? 'block' : 'none';
+  document.getElementById('map-view-ft').style.display    = view==='ft'    ? 'block' : 'none';
+  if (view==='local' && localMap)  { localMap.invalidateSize();  }
+  if (view==='world' && worldMap)  { worldMap.invalidateSize();  }
+  if (view==='ft')                 { loadLocations(); }
+}
+
+function updateGPS(lat, lon) {
+  if (localMap && localMarker) {
+    localMarker.setLatLng([lat, lon]);
+    localMap.setView([lat, lon], localMap.getZoom());
+  }
+  if (worldMap && worldMarker) {
+    worldMarker.setLatLng([lat, lon]);
+  }
+  const coordStr = `${lat.toFixed(5)}°N  ${Math.abs(lon).toFixed(5)}°W`;
+  document.getElementById('gps-coords-local').textContent = coordStr;
+  document.getElementById('gps-coords-local').style.animation = 'none';
+  document.getElementById('gps-age-local').textContent = 'LIVE';
+}
+
+// Poll GPS from API
+async function pollGPS() {
+  try {
+    const r = await fetch(`${API}/gps/last`, {signal: AbortSignal.timeout(2000)});
+    if (r.ok) {
+      const d = await r.json();
+      if (d.lat && d.lon) updateGPS(d.lat, d.lon);
+    }
+  } catch(e) {}
+}
+
+async function loadLocations() {
+  try {
+    const r = await fetch(`${API}/locations`);
+    const locs = await r.json();
+    const el = document.getElementById('ft-list');
+    const empty = document.getElementById('ft-empty');
+    if (!locs.length) { el.innerHTML=''; empty.style.display='block'; return; }
+    empty.style.display='none';
+    el.innerHTML = locs.map(l => `
+      <div class="item-row" onclick="ftGo(${l.lat},${l.lon},'${esc(l.name)}')">
+        <span class="item-name">&gt;&gt; ${esc(l.name)}</span>
+        <span class="item-meta">${(l.lat||0).toFixed(3)}°N</span>
+      </div>`).join('');
+    // Also add to maps
+    locs.forEach(l => {
+      if (l.lat && l.lon) {
+        L.marker([l.lat,l.lon],{icon:pipIcon('#2bff2b')})
+          .bindTooltip(l.name,{className:'pip-tooltip'})
+          .addTo(localMap);
+        L.marker([l.lat,l.lon],{icon:pipIcon('#2bff2b')})
+          .addTo(worldMap);
+      }
+    });
+  } catch(e) {}
+}
+
+function ftGo(lat, lon, name) {
+  window.open(`https://maps.google.com/?q=${lat},${lon}`, '_blank');
+}
+
+// ── Tab switching ──────────────────────────────────────────────────────────
+function switchTab(idx) {
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  document.querySelectorAll('.tab-panel').forEach((p,i)=>p.classList.toggle('active',i===idx));
+  if (idx===1) loadInventory();
+  if (idx===2) { loadQuests(); }
+  if (idx===3) { setTimeout(()=>{ if(localMap)localMap.invalidateSize(); },50); }
+  if (idx===4) { loadStations(); loadLocalMusic(); }
+}
+
+function switchSub(tabIdx, subIdx, el) {
+  const prefix=['stat','stat','data','','radio'][tabIdx];
+  document.querySelectorAll(`#panel-${tabIdx} .sub-tab`).forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll(`#panel-${tabIdx} .${prefix}-sub`).forEach((s,i)=>s.style.display=i===subIdx?'block':'none');
+  if (tabIdx===0&&subIdx===2) renderSpecial();
+  if (tabIdx===2&&subIdx===2) loadStats();
+}
+
+// ── STAT ──────────────────────────────────────────────────────────────────
+const SPECIAL=[['S','STRENGTH',7],['P','PERCEPTION',6],['E','ENDURANCE',8],
+  ['C','CHARISMA',5],['I','INTELLIGENCE',9],['A','AGILITY',7],['L','LUCK',6]];
+
+function renderSpecial() {
+  document.getElementById('special-list').innerHTML = SPECIAL.map(([l,n,v])=>`
+    <div class="special-row">
+      <span class="special-letter">${l}</span>
+      <span class="special-name">${n}</span>
+      <div class="special-bar"><div class="special-bar-fill" style="width:${v*10}%"></div></div>
+      <span class="special-val">${v}</span>
+    </div>`).join('');
+}
+
+async function loadEquipped() {
+  try {
+    const r = await fetch(`${API}/inventory`);
+    const items = await r.json();
+    const equipped = items.filter(i=>i.equipped);
+    const el = document.getElementById('equipped-brief');
+    if (!equipped.length) { el.textContent='-- NONE --'; return; }
+    el.innerHTML = equipped.map(i=>`<div style="color:var(--warn);font-size:10px">&gt; ${esc(i.name)}</div>`).join('');
+  } catch(e) { document.getElementById('equipped-brief').textContent='OFFLINE'; }
+}
+
+// ── INVENTORY ─────────────────────────────────────────────────────────────
+async function loadInventory() {
+  try {
+    const r = await fetch(`${API}/inventory?category=${currentInvCat}`);
+    const items = await r.json();
+    renderInventory(items); updateWeightValue(items);
+  } catch(e) { renderOffline('inv-list'); }
+}
+
+function renderInventory(items) {
+  const el=document.getElementById('inv-list');
+  if(!items.length){el.innerHTML=`<div class="empty">-- EMPTY --</div>`;return;}
+  el.innerHTML=items.map(it=>`
+    <div class="item-row ${it.equipped?'equipped':''}" onclick="toggleEquip(${it.id},${it.equipped})">
+      <span class="item-name">${it.equipped?'&gt;':''} ${esc(it.name)}</span>
+      <span class="item-meta">${it.quantity}</span>
+      <span class="item-meta">${it.weight.toFixed(1)}</span>
+      <span class="item-meta">${it.value.toFixed(0)}</span>
+    </div>`).join('');
+}
+
+function updateWeightValue(items) {
+  const tw=items.reduce((s,i)=>s+i.weight*i.quantity,0);
+  const tv=items.reduce((s,i)=>s+i.value*i.quantity,0);
+  const pct=Math.min(100,tw/50*100);
+  const fill=document.getElementById('weight-fill');
+  fill.style.width=pct+'%';
+  fill.className='gauge-fill'+(pct>100?' crit':pct>75?' warn':'');
+  document.getElementById('weight-text').textContent=`${tw.toFixed(1)}/50kg`;
+  document.getElementById('vats-val').textContent=`V.A.T.S: ${tv.toFixed(0)} caps`;
+}
+
+function switchInvCat(cat,el) {
+  currentInvCat=cat;
+  document.querySelectorAll('#inv-subtabs .sub-tab').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active'); loadInventory();
+}
+
+async function toggleEquip(id,equipped) {
+  try {
+    await fetch(`${API}/inventory/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({equipped:!equipped})});
+    loadInventory(); loadEquipped();
+  } catch(e){}
+}
+
+function toggleAddForm() {
+  const f=document.getElementById('add-item-form');
+  f.style.display=f.style.display==='none'?'block':'none';
+}
+
+async function submitItem() {
+  const name=document.getElementById('new-name').value.trim();
+  if(!name)return;
+  try {
+    await fetch(`${API}/inventory`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name,category:currentInvCat,
+        weight:parseFloat(document.getElementById('new-weight').value)||0,
+        value:parseFloat(document.getElementById('new-value').value)||0,
+        description:document.getElementById('new-desc').value})});
+    ['new-name','new-weight','new-value','new-desc'].forEach(id=>document.getElementById(id).value='');
+    toggleAddForm(); loadInventory();
+  } catch(e){}
+}
+
+// ── QUESTS ────────────────────────────────────────────────────────────────
+async function loadQuests() {
+  try {
+    const r=await fetch(`${API}/quests`);
+    const quests=await r.json();
+    renderQuests(quests);
+  } catch(e){renderOffline('quest-list');}
+}
+
+function renderQuests(quests) {
+  const el=document.getElementById('quest-list');
+  if(!quests.length){el.innerHTML=`<div class="empty">NO QUESTS — ALL CLEAR</div>`;return;}
+  const priColor={3:'var(--err)',2:'var(--warn)',1:'var(--green)',0:'var(--dim)'};
+  el.innerHTML=quests.map(q=>`
+    <div class="quest-row" onclick="completeQuest(${q.id},'${q.status}')">
+      <span class="quest-sym ${q.status}">${q.status==='complete'?'[X]':q.status==='failed'?'[F]':'[ ]'}</span>
+      <span class="quest-title ${q.status}">${esc(q.title)}</span>
+      <span class="quest-pri" style="color:${priColor[q.priority]||'var(--dim)'}">
+        ${['LOW','NRM','HIGH','CRIT'][q.priority]||''}
+      </span>
+    </div>`).join('');
+}
+
+async function completeQuest(id,status) {
+  if(status==='complete')return;
+  try{await fetch(`${API}/quests/${id}/complete`,{method:'PUT'});loadQuests();}catch(e){}
+}
+
+function toggleQuestForm() {
+  const f=document.getElementById('add-quest-form');
+  f.style.display=f.style.display==='none'?'block':'none';
+}
+
+async function submitQuest() {
+  const title=document.getElementById('new-quest-title').value.trim();
+  if(!title)return;
+  try {
+    await fetch(`${API}/quests`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({title,priority:parseInt(document.getElementById('new-quest-pri').value)})});
+    document.getElementById('new-quest-title').value='';
+    toggleQuestForm(); loadQuests();
+  } catch(e){}
+}
+
+async function loadStats() {
+  try {
+    const [inv,quests]=await Promise.all([
+      fetch(`${API}/inventory`).then(r=>r.json()),
+      fetch(`${API}/quests`).then(r=>r.json())
+    ]);
+    const el=document.getElementById('stats-panel');
+    el.innerHTML=[
+      ['TOTAL ITEMS',    inv.length],
+      ['TOTAL QUESTS',   quests.length],
+      ['ACTIVE QUESTS',  quests.filter(q=>q.status==='active').length],
+      ['COMPLETED',      quests.filter(q=>q.status==='complete').length],
+      ['CARRY WEIGHT',   inv.reduce((s,i)=>s+i.weight*i.quantity,0).toFixed(1)+' kg'],
+      ['INVENTORY VALUE',inv.reduce((s,i)=>s+i.value*i.quantity,0).toFixed(0)+' caps'],
+    ].map(([l,v])=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid #001a00">
+      <span style="color:var(--dim)">${l}</span><span>${v}</span></div>`).join('');
+  }catch(e){}
+}
+
+// ── RADIO ─────────────────────────────────────────────────────────────────
+async function loadStations() {
+  try {
+    const r=await fetch('/static/stations.json');
+    renderStations(await r.json());
+  } catch(e){
+    renderStations([
+      {name:'Galaxy News Radio',genre:'JAZZ/SWING',url:'#'},
+      {name:'Pip-Boy FM',genre:'AMBIENT',url:'#'},
+      {name:'Wasteland Radio',genre:'LUSH',url:'#'},
+    ]);
+  }
+}
+
+function renderStations(stations) {
+  document.getElementById('station-list').innerHTML=stations.map((s,i)=>`
+    <div class="item-row" onclick="playStation('${esc(s.name)}',${i})">
+      <span class="item-name" id="sta-${i}">${esc(s.name)}</span>
+      <span class="item-meta" style="color:var(--dim)">${s.genre||''}</span>
+    </div>`).join('');
+}
+
+async function loadLocalMusic() {
+  // Show local music files (served as /static/music/)
+  const files = [
+    'world-on-fire.mp3',
+    'billie-holiday-easy-living.mp3',
+    'billy-munn-jazzy-interlude.mp3',
+    'diamond-city-radio-happy-times.mp3',
+    'swing-doors.mp3',
+  ];
+  const el = document.getElementById('local-music-list');
+  el.innerHTML = files.map((f,i) => {
+    const name = f.replace('.mp3','').replace(/-/g,' ').toUpperCase();
+    return `<div class="item-row" onclick="playLocal('${f}','${name}',${i})">
+      <span class="item-name">> ${name}</span>
+      <span class="item-meta" style="color:var(--dim)">MP3</span>
+    </div>`;
+  }).join('');
+}
+
+function playStation(name,idx) {
+  currentStation={name,type:'stream'};
+  document.getElementById('now-playing-name').textContent=name.toUpperCase();
+  document.getElementById('on-air-status').textContent='>> ON AIR';
+  document.getElementById('on-air-status').className='on-air playing';
+  startVisualizer();
+  const subtabs=document.querySelectorAll('#panel-4 .sub-tab');
+  switchSub(4,1,subtabs[1]);
+}
+
+function playLocal(file,name,idx) {
+  currentStation={name,file,type:'local'};
+  document.getElementById('now-playing-name').textContent=name;
+  document.getElementById('on-air-status').textContent='>> PLAYING';
+  document.getElementById('on-air-status').className='on-air playing';
+  startVisualizer();
+  const subtabs=document.querySelectorAll('#panel-4 .sub-tab');
+  switchSub(4,1,subtabs[1]);
+}
+
+function stopRadio() {
+  currentStation=null;
+  document.getElementById('now-playing-name').textContent='NOTHING PLAYING';
+  document.getElementById('on-air-status').textContent='-- OFF AIR --';
+  document.getElementById('on-air-status').className='on-air';
+  stopVisualizer();
+}
+
+function buildVisualizer() {
+  const el=document.getElementById('visualizer');
+  for(let i=0;i<18;i++){const b=document.createElement('div');b.className='vis-bar';b.style.height='2px';el.appendChild(b);}
+}
+
+function startVisualizer() {
+  stopVisualizer();
+  const bars=document.querySelectorAll('.vis-bar');
+  visInterval=setInterval(()=>{
+    bars.forEach((b,i)=>{
+      const h=Math.max(2,Math.random()*44+Math.sin(Date.now()/200+i)*10);
+      b.style.height=h+'px';
+    });
+  },80);
+}
+
+function stopVisualizer(){
+  if(visInterval){clearInterval(visInterval);visInterval=null;}
+  document.querySelectorAll('.vis-bar').forEach(b=>b.style.height='2px');
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────
+function renderOffline(id){
+  const el=document.getElementById(id);
+  if(el)el.innerHTML=`<div class="empty" style="color:var(--warn)">API OFFLINE<br>
+    <span style="font-size:9px">python serve_web.py</span></div>`;
+}
+
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  buildVisualizer();
+  renderSpecial();
+  loadEquipped();
+  loadStations();
+  loadLocalMusic();
+  initMaps();
+  setInterval(pollGPS, 5000);
+});
+</script>
+</body>
+</html>
