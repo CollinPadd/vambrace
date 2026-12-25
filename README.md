@@ -152,3 +152,7 @@ See `CLAUDE.md` for full GPIO pinout. Key connections:
 - Encoder: GPIO 5, 6, 13
 - Buttons: GPIO 16, 20, 22, 23, 24
 - Power: GPIO 26 (shutdown), GPIO 17 (LBO input), GPIO 12 (torch LED)
+
+---
+
+Built by [Collin Paddock](https://github.com/CollinPadd).
