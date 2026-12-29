@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    # Small updates arrive as one PR. Major ones stay separate, to test on the device.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
