@@ -9,4 +9,4 @@ bleak==0.21.1
 requests==2.31.0
 evdev==1.7.0; sys_platform == "linux"
 pillow==10.3.0
-numpy==1.26.4
+numpy==2.5.5
