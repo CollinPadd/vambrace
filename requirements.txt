@@ -5,7 +5,7 @@ flask-cors==4.0.1
 sqlalchemy==2.0.30
 gpiozero==2.0.1
 RPi.GPIO==0.7.1; platform_machine == "armv7l" or platform_machine == "aarch64"
-bleak==0.21.1
+bleak==3.1.0
 requests==2.31.0
 evdev==1.7.0; sys_platform == "linux"
 pillow==10.3.0
